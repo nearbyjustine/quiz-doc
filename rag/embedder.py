@@ -1,23 +1,30 @@
 import os
 
 import chromadb
-from sentence_transformers import SentenceTransformer
+from openai import OpenAI
 
 from ingestion.chunker import chunk_text
 
-_model_cache: dict[str, SentenceTransformer] = {}
 
-
-def _get_embedding_model() -> SentenceTransformer:
-    model_name = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
-    if model_name not in _model_cache:
-        _model_cache[model_name] = SentenceTransformer(model_name)
-    return _model_cache[model_name]
+def _get_openrouter_client() -> OpenAI:
+    # OpenRouter is OpenAI-API-compatible; point the client at their base URL.
+    return OpenAI(
+        api_key=os.getenv("OPENROUTER_API_KEY"),
+        base_url="https://openrouter.ai/api/v1",
+    )
 
 
 def _get_chroma_client() -> chromadb.PersistentClient:
     chroma_path = os.getenv("CHROMA_PATH", "./chroma_store")
     return chromadb.PersistentClient(path=chroma_path)
+
+
+def _get_embeddings(texts: list[str]) -> list[list[float]]:
+    """Generate embeddings via OpenRouter using a low-cost embedding model."""
+    client = _get_openrouter_client()
+    model = os.getenv("OPENROUTER_EMBEDDING_MODEL", "openai/text-embedding-3-small")
+    response = client.embeddings.create(input=texts, model=model)
+    return [item.embedding for item in response.data]
 
 
 def embed_document(document_id: int, text: str) -> int:
@@ -46,8 +53,7 @@ def embed_document(document_id: int, text: str) -> int:
     if not chunks:
         return 0
 
-    model = _get_embedding_model()
-    embeddings = model.encode(chunks, show_progress_bar=False).tolist()
+    embeddings = _get_embeddings(chunks)
     ids = [f"{document_id}_{i}" for i in range(len(chunks))]
 
     collection.add(

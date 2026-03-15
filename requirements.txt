@@ -1,15 +1,13 @@
 gradio>=4.0
 langchain>=0.2
+langchain-text-splitters
 langchain-community
 langchain-openai
 langchain-anthropic
-langchain-ollama
 chromadb
-sentence-transformers
 PyMuPDF
 python-docx
 sqlalchemy
-ollama
 openai
 anthropic
 python-dotenv

@@ -109,16 +109,21 @@ def process_upload(file):
 
         file_hash = parser.compute_sha256(file_path)
 
-        # Duplicate check
+        # Duplicate check — if previously processed with 0 questions, delete and retry
         existing = crud.get_document_by_hash(db, file_hash)
         if existing:
-            yield (
-                f"'{existing.filename}' was already processed "
-                f"({existing.question_count} questions found). "
-                "Select it in the Take Quiz tab.",
-                gr.update(choices=_doc_choices(db)),
-            )
-            return
+            if existing.question_count and existing.question_count > 0:
+                yield (
+                    f"'{existing.filename}' was already processed "
+                    f"({existing.question_count} questions found). "
+                    "Select it in the Take Quiz tab.",
+                    gr.update(choices=_doc_choices(db)),
+                )
+                return
+            # Previously yielded 0 questions — delete stale record and reprocess
+            embedder.delete_document_embeddings(existing.id)
+            crud.delete_document(db, existing.id)
+            yield f"Re-processing '{existing.filename}' (previous attempt found 0 questions)…", gr.update()
 
         # Persist file
         dest = UPLOAD_DIR / filename

@@ -1,4 +1,4 @@
-from .embedder import _get_chroma_client, _get_embedding_model
+from .embedder import _get_chroma_client, _get_embeddings
 
 
 def retrieve_relevant_chunks(document_id: int, query: str, top_k: int = 3) -> list[str]:
@@ -13,8 +13,7 @@ def retrieve_relevant_chunks(document_id: int, query: str, top_k: int = 3) -> li
     if collection.count() == 0:
         return []
 
-    model = _get_embedding_model()
-    query_embedding = model.encode([query], show_progress_bar=False).tolist()
+    query_embedding = _get_embeddings([query])
     results = collection.query(
         query_embeddings=query_embedding,
         n_results=min(top_k, collection.count()),
